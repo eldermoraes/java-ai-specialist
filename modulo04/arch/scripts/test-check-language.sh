@@ -257,13 +257,13 @@ expect_fail missing-script
 
 # 33. The README leaves to-adr out of the skills the agent installs.
 fresh_copy readme-without-to-adr
-edit 's/`to-characteristics`, `to-adr`, `to-risk` and$/`to-characteristics`, `to-risk` and/' \
+edit 's/`to-characteristics`, `to-adr`, `to-risk`,$/`to-characteristics`, `to-risk`,/' \
   "$COPY/README.md"
 expect_fail readme-without-to-adr
 
 # 34. The README still says the plugin has three skills.
 fresh_copy readme-old-count
-edit 's/lists the six skills/lists the three skills/' "$COPY/README.md"
+edit 's/lists the eight skills/lists the three skills/' "$COPY/README.md"
 expect_fail readme-old-count
 
 # 35. The 15 times back as a market estimate (the source is a measurement a provider published
@@ -370,7 +370,7 @@ expect_fail adr-closes-high-risk
 
 # 49. The README still says the plugin has four skills.
 fresh_copy readme-four-skills
-edit 's/lists the six skills/lists the four skills/' "$COPY/README.md"
+edit 's/lists the eight skills/lists the four skills/' "$COPY/README.md"
 expect_fail readme-four-skills
 
 # 50. The copy of RiskScore.java in to-risk drifts from the single source.
@@ -504,7 +504,7 @@ expect_fail kill-switch-without-approval-condition
 
 # 66. The README still says the plugin has five skills.
 fresh_copy readme-five-skills
-edit 's/lists the six skills/lists the five skills/' "$COPY/README.md"
+edit 's/lists the eight skills/lists the five skills/' "$COPY/README.md"
 expect_fail readme-five-skills
 
 # 67. to-autonomy closes the decision task (it closes in to-adr, when the ADR is accepted).
@@ -525,6 +525,214 @@ fresh_copy decision-by-exact-text
 edit 's/holds the same decision, matched by the subject and not by the exact text\./holds the same decision./' \
   "$COPY/skills/to-adr/SKILL.md"
 expect_fail decision-by-exact-text
+
+# 70. to-traces lost the namespace of the application (the skill would invent gen_ai.approver).
+fresh_copy traces-namespace-gone
+edit 's/^  these go in the namespace of the application\. Use the current names/  Use the current names/' \
+  "$COPY/skills/to-traces/SKILL.md"
+expect_fail traces-namespace-gone
+
+# 70b. The vocabulary lost the same rule.
+fresh_copy vocabulary-namespace-gone
+edit 's/^  step: these go in the namespace of the application (a/  step (a/' "$COPY/reference/vocabulary.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail vocabulary-namespace-gone
+
+# 71. The template requires the older name of the tokens (the stack writes it; the conventions
+#     moved on).
+fresh_copy older-token-name
+edit 's/gen_ai\.usage\.input_tokens/gen_ai.usage.prompt_tokens/' "$COPY/reference/templates/traces.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail older-token-name
+
+# 72. to-traces records the cost as an attribute (the price changes, and the old number lies).
+fresh_copy cost-recorded
+edit 's/^  price, never recorded as the attribute of cost\. A cost/  price. A cost/' \
+  "$COPY/skills/to-traces/SKILL.md"
+expect_fail cost-recorded
+
+# 73. to-traces lost the content out of the telemetry by default (prompts would reach the backend).
+fresh_copy content-in-telemetry
+edit 's/^  content stays out of the telemetry unless the user decides otherwise, with/  content goes to the telemetry, with/' \
+  "$COPY/skills/to-traces/SKILL.md"
+expect_fail content-in-telemetry
+
+# 73b. The vocabulary lost the same rule.
+fresh_copy content-in-telemetry-vocabulary
+edit 's/content stays out of the telemetry unless the user decides$/content goes to the telemetry unless the user decides/' \
+  "$COPY/reference/vocabulary.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail content-in-telemetry-vocabulary
+
+# 74. Sampling takes the place of the durable record (a dropped trace would lose the action).
+fresh_copy sampling-without-record
+edit 's/^  action also goes to a durable record, tied to the trace by its trace id\. Without/  action is kept. Without/' \
+  "$COPY/skills/to-traces/SKILL.md"
+expect_fail sampling-without-record
+
+# 75. The decision path without the end of the task (a limit of steps reached would look like a
+#     success).
+fresh_copy decision-path-without-end
+edit 's/in order, why each ran, and why the task ended\./in order, and why each ran./' \
+  "$COPY/reference/vocabulary.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail decision-path-without-end
+
+# 76. One gap task per attribute in a system with no trace at all (nine tasks with one cause).
+fresh_copy one-task-per-attribute
+edit 's/When the system emits no trace at all, open one gap task for the instrumentation, with$/When the system emits no trace at all, open the same tasks, with/' \
+  "$COPY/skills/to-traces/SKILL.md"
+expect_fail one-task-per-attribute
+
+# 77. check-architecture marks a runtime item Verified by reading the code.
+fresh_copy runtime-verified-by-code
+edit 's/^- Never mark a runtime item Verified by reading the code: without telemetry, it is Not Verified$/- A runtime item may be Verified by reading the code; without telemetry, it may be Not Verified/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail runtime-verified-by-code
+
+# 78. Violated without evidence (an item could be marked Violated on a guess).
+fresh_copy violated-without-evidence
+edit '/^- Violated needs evidence too/d' "$COPY/skills/check-architecture/SKILL.md"
+expect_fail violated-without-evidence
+
+# 79. A Verified item without a fitness function gets no gap task (it breaks in the next commit).
+fresh_copy verified-without-fitness-function
+edit 's/A Verified item without a fitness function gets a gap task, so$/A Verified item is done, so/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail verified-without-fitness-function
+
+# 80. check-architecture runs the next skill instead of stating it.
+fresh_copy check-runs-next
+edit 's/State the next command; never run it\./Run the next command./' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-runs-next
+
+# 80b. check-architecture closes a task (the team closes it, from Tasks That Can Be Closed).
+fresh_copy check-closes-task
+echo "   - GitHub tracker: gh issue close <number>" >> "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-closes-task
+
+# 81. check-architecture reuses only its own gap tasks (the task of to-traces would be opened twice).
+fresh_copy check-reuses-own-only
+edit 's/and the same subject, whichever skill opened it, and reuse it\./and the same subject that this skill opened, and reuse it./' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-reuses-own-only
+
+# 82. Without a dossier, nothing to check (the skill would stop on an old project).
+fresh_copy check-without-dossier
+edit 's/^- Without a dossier, check the non-negotiables of an agent in production: hard limits, the log of$/- Without a dossier, stop and suggest the other skills: hard limits, the log of/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-without-dossier
+
+# 83. language.md no longer keeps Not Verified (needs telemetry) as it is (a run could write
+#     "Não verificado").
+fresh_copy result-translated
+edit 's/, `Not Verified (needs telemetry)`)/)/' "$COPY/reference/language.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail result-translated
+
+# 84. The dossier index template lost the row of the traces.
+fresh_copy dossier-without-traces
+edit '/^| \[Traces\](traces.md) | pending | |$/d' "$COPY/reference/templates/dossier-readme.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail dossier-without-traces
+
+# 85. The README still says the plugin has six skills.
+fresh_copy readme-six-skills
+edit 's/lists the eight skills/lists the six skills/' "$COPY/README.md"
+expect_fail readme-six-skills
+
+# 86. Every missing test becomes a request for an ADR.
+fresh_copy next-adr-for-every-gap
+edit 's/^   line only when closing the gap needs an architecture decision; a missing test does not\. The$/   line to every task. The/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail next-adr-for-every-gap
+
+# 86b. check-architecture calls a telemetry backend on its own.
+fresh_copy check-calls-backend
+edit 's/^  call a backend on your own\.$/  hesitate to query the backend./' "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-calls-backend
+
+# 86c. to-traces closes a task.
+fresh_copy traces-closes-task
+echo "   - GitHub tracker: gh issue close <number>" >> "$COPY/skills/to-traces/SKILL.md"
+expect_fail traces-closes-task
+
+# 87. check-architecture reads only the In the Code of the required rows (the id a request carries,
+#     in the Trace of a Request, never becomes an item, and a system without traces has no Verified).
+fresh_copy check-skips-trace-of-request
+edit 's/^  - each part the Trace of a Request section says is in the code is a Structural item;$/  - the Trace of a Request section is context, not an item;/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-skips-trace-of-request
+
+# 88. A required row the code records gets no Operational item (the report never says which
+#     telemetry is missing).
+fresh_copy check-no-runtime-item
+edit 's/^  - each required row that the code records is also an Operational item: whether its attributes$/  - each required row that the code records is done: whether its attributes/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-no-runtime-item
+
+# 89. The decision on content is not checked (the prompt logged in every environment goes unseen).
+fresh_copy check-skips-content
+edit 's/^  - the decision of the Content section is a Structural item, checked in the configuration that$/  - the Content section is a note, checked in the configuration that/' \
+  "$COPY/skills/check-architecture/SKILL.md"
+expect_fail check-skips-content
+
+# 90. The vocabulary lost the runtime check of a required attribute.
+fresh_copy vocabulary-one-check
+edit 's/^- A required attribute is checked twice: in the code, whether the code records it (Structural);$/- A required attribute is checked in the code, whether the code records it (Structural);/' \
+  "$COPY/reference/vocabulary.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail vocabulary-one-check
+
+# 91. to-risk counts the Next: line of a high-risk task an ADR already answers (the user who follows
+#     the Next: lines goes back and forth between to-risk and to-adr, and never reaches to-autonomy).
+fresh_copy risk-adr-loop
+edit 's/^  answers, is answered: its `Next:` line does not count\. Say in one line that its mitigation is$/  answers, is open./' \
+  "$COPY/skills/to-risk/SKILL.md"
+expect_fail risk-adr-loop
+
+# 92. to-adr always returns to to-risk (an ADR asked by to-autonomy or check-architecture sends the
+#     user back to a dimension already assessed).
+fresh_copy adr-fixed-return
+edit 's/^- Otherwise, take the first of `risk.md`, `autonomy.md` and `traces.md`, in this order, that is$/- Otherwise, if the plugin you are running from has the `to-risk` skill, end with `Next: \/arch:to-risk`; skip/' \
+  "$COPY/skills/to-adr/SKILL.md"
+expect_fail adr-fixed-return
+
+# 93. to-adr never sends the user to check-architecture (the chain stops before the check).
+fresh_copy adr-no-check
+edit '/^  `Next: \/arch:check-architecture (Claude Code) /d' \
+  "$COPY/skills/to-adr/SKILL.md"
+expect_fail adr-no-check
+
+# 94. to-adr closes the gap task that asked for the ADR and opens another for the same check (the
+#     subject stays open under a new task; ticket-router run of 31/10).
+fresh_copy adr-gap-not-reused
+edit 's/^   - A `gap` task that asked for this ADR with a `Next: \/arch:to-adr` line stays open and becomes$/   - A `gap` task that asked for this ADR with a `Next: \/arch:to-adr` line is closed and replaced by/' \
+  "$COPY/skills/to-adr/SKILL.md"
+expect_fail adr-gap-not-reused
+
+# 94b. The old sentence comes back next to the new one (two rules, the agent follows the closing one).
+fresh_copy adr-gap-closed-again
+echo "     task that asked for this ADR with a \`Next: /arch:to-adr\` line is closed the same way." \
+  >> "$COPY/skills/to-adr/SKILL.md"
+expect_fail adr-gap-closed-again
+
+# 106 to 109. A skill reads the Next: /arch:to-adr line back by the word "Next:" (in a conversation
+#      in Portuguese the task says "Próximo:"; to-adr did not list it, to-risk skipped the ADR of
+#      the mitigation; validation of 31/10, round 4).
+fresh_copy next-match-language
+edit 's/ (for example `Próximo: \/arch:to-adr "..."`) must match it by the command, not by the word before it\./ (for example `Próximo: \/arch:to-adr "..."`)./' \
+  "$COPY/reference/language.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail next-match-language
+
+for skill in to-adr to-risk check-architecture; do
+  fresh_copy "next-match-$skill"
+  edit 's/: match it by the command, not by the word before it\././' \
+    "$COPY/skills/$skill/SKILL.md"
+  expect_fail "next-match-$skill"
+done
 
 # 113 to 117. to-autonomy asks a second approval of a decision a person already approved in the
 #      same request (aprovacao-desconto: the manager approves the discount, then checks again the
@@ -564,6 +772,33 @@ edit 's/^  cannot be undone, unless the action only delivers what a person alrea
 edit 's/^  request), idempotency/  ), idempotency/' \
   "$COPY/skills/to-autonomy/SKILL.md"
 expect_fail rubber-stamp-to-autonomy-condition
+
+# 119 to 123 and 125. With the per-quantum layout, the skills after to-characteristics wrote at the root of
+#      docs/architecture/ and created a second index there; check-architecture did not know which
+#      dossier to check (order-hub, two deployables; validation of 31/10, round 9).
+for skill in to-adr to-risk to-autonomy to-traces check-architecture; do
+  fresh_copy "per-quantum-$skill"
+  edit '/^- With the per-quantum layout, ask which quantum this run is for, in the first round, with your$/,/^  links to `..\/..\/adr\/`\.$/d' \
+    "$COPY/skills/$skill/SKILL.md"
+  expect_fail "per-quantum-$skill"
+done
+
+fresh_copy per-quantum-template
+edit 's/^then this line: Each quantum folder holds the same documents: README\.md, brief\.md,$/then nothing else./' \
+  "$COPY/reference/templates/agents-architecture.md"
+"$COPY/scripts/sync-references.sh" > /dev/null
+expect_fail per-quantum-template
+
+# 126 to 130. "Without it, the setup has not run" right after the per-quantum bullet: the nearest
+#      antecedent of "it" is the per-quantum layout, and a student with the single layout and
+#      GitHub Issues got the tasks in .scratch (validation of 31/10, round 10).
+for skill in to-adr to-risk to-autonomy to-traces check-architecture; do
+  fresh_copy "setup-missing-it-$skill"
+  edit 's/^- Without `docs\/agents\/architecture\.md`, the setup has not run\. Use the defaults:$/- Without it, the setup has not run. Use the defaults:/' \
+    "$COPY/skills/$skill/SKILL.md"
+  expect_fail "setup-missing-it-$skill"
+done
+
 
 if [ "$STATUS" -eq 0 ]; then
   echo "every mutation caught"

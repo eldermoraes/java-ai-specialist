@@ -38,10 +38,10 @@ One decision per run. Another decision is another run of this skill.
   the artifact locations.
 - With the per-quantum layout, ask which quantum this run is for, in the first round, with your
   recommendation (the path given, or the deployable the input names), and read and write that
-  quantum's folder: `docs/architecture/<quantum>/` for brief, characteristics, risk, autonomy
-  and its `README.md`; ADRs stay in `docs/adr/` and tasks in the tracker. Every
-  `docs/architecture/` path below then means that folder, and the index row of the ADRs links to
-  `../../adr/`.
+  quantum's folder: `docs/architecture/<quantum>/` for brief, characteristics, risk, autonomy,
+  traces, check-report and its `README.md`; ADRs stay in `docs/adr/` and tasks in the tracker.
+  Every `docs/architecture/` path below then means that folder, and the index row of the ADRs
+  links to `../../adr/`.
 - Without `docs/agents/architecture.md`, the setup has not run. Use the defaults:
   ADRs at `docs/adr/`, dossier index at
   `docs/architecture/README.md`, tasks as local files in `.scratch/architecture/issues/`. Do not
@@ -231,8 +231,11 @@ commands and file names as they are:
   No mitigation was decided yet, so never send the user to the code.
 - If the ADR is `accepted` and answers a `high-risk` task, end with
   `Next: put the mitigation in the code, then /arch:to-risk to close the high-risk task (Claude Code) · $arch:to-risk (Codex)`.
-- Otherwise, take the first of `risk.md` and `autonomy.md`, in this order, that is `pending` or
-  missing in the dossier index. If the plugin you are running from has the skill that writes it
-  (`to-risk`, `to-autonomy`), end with that skill, in the form
+- Otherwise, take the first of `risk.md`, `autonomy.md` and `traces.md`, in this order, that is
+  `pending` or missing in the dossier index. If the plugin you are running from has the skill that
+  writes it (`to-risk`, `to-autonomy`, `to-traces`), end with that skill, in the form
   `Next: /arch:to-risk (Claude Code) · $arch:to-risk (Codex)`.
+- Otherwise, when the three are `generated` or `reviewed` and the plugin you are running from has
+  the `check-architecture` skill, end with
+  `Next: /arch:check-architecture (Claude Code) · $arch:check-architecture (Codex)`.
 - Otherwise end with: `Next: review ADR <number>, and mark it reviewed in docs/architecture/README.md.`
