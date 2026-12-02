@@ -64,6 +64,10 @@
 #   - to-risk sends the user back to to-adr for a high-risk task an ADR already answers, or to-adr
 #     no longer sends the user to the first of risk.md, autonomy.md and traces.md still pending,
 #     then to check-architecture;
+#   - to-adr sends the user to code a mitigation when the ADR stays `proposed`, instead of the
+#     decision still open, or to-risk counts a high-risk task with only a `proposed` ADR as answered;
+#   - the vocabulary says a guardrail retry repeats a response to correct it, instead of repeating
+#     the call with or without the reason for the rejection;
 #   - the vocabulary lost a limit only in the prompt not being a hard limit, the Permission values
 #     (written the same way in the autonomy template), the rule for `autonomous`, or the condition
 #     of the kill switch through an approval; language.md no longer keeps the autonomy terms and
@@ -91,8 +95,24 @@
 #     backend, the items of traces.md (each required row Structural, a row the code records also
 #     Operational, the Trace of a Request and the Content as Structural items); or it closes a
 #     task or writes the dossier index; the vocabulary lost the two checks of a required attribute.
+#   - the vocabulary or to-characteristics says an output guardrail can only judge the whole
+#     response (an accumulator lets it run on chunks), or lost "waits for the whole response by
+#     default";
+#   - setup-architecture recommends GitHub Issues without the write permission on the repository
+#     (`gh repo view --json viewerPermission` with ADMIN, MAINTAIN or WRITE), or lost "say why"
+#     when it recommends local files;
+#   - setup-architecture lets the user keep the GitHub tracker without the labels (it creates them
+#     only when confirmed, or lost what to do when the user declines them);
+#   - language.md lost the rule for a command with no text of the user (the language the host is
+#     set to answer in, otherwise one question with a recommendation);
 #   - language.md, to-adr, to-risk or check-architecture reads the `Next: /arch:to-adr "..."` line
-#     of a task back without matching it by the command (the word Next: is translated).
+#     of a task back without matching it by the command (the word Next: is translated);
+#   - setup-architecture recommends GitHub Issues with no word on the local tasks already open in
+#     `.scratch/architecture/issues/`, or lost the offer to move them to GitHub Issues (and the
+#     step that moves them) when the user still picks GitHub Issues;
+#   - to-characteristics asks for the layout without the setup (one dossier or one per quantum),
+#     instead of keeping one dossier with one section per quantum and suggesting
+#     setup-architecture for one dossier per quantum.
 #
 # What it cannot check is the wording of each SKILL.md beyond these phrases.
 #
@@ -528,6 +548,43 @@ fi
 if ! printf '%s\n' "$TO_ADR_TEXT" | grep -qF 'end with `Next: /arch:check-architecture'; then
   fail "skills/to-adr/SKILL.md no longer ends with \"Next: /arch:check-architecture\" when the dossier documents are written"
 fi
+# An ADR that stays `proposed` decided no mitigation. to-adr sends the user to the decision still
+# open, never to the code; to-risk counts as answered only a high-risk task with an `accepted` ADR,
+# and a task with only a `proposed` ADR neither sends the user back to to-adr (the loop) nor
+# disappears from the chain (validation of 31/10, aula 7: the student who answers "later").
+for phrase in \
+    'If the ADR stays `proposed`, end with the decision task and what is missing to decide' \
+    '`Next: decide <what is missing> (<decision task>), then /arch:to-adr "<decision>"' \
+    'If the ADR is `accepted` and answers a `high-risk` task, end with'; do
+  if ! printf '%s\n' "$TO_ADR_TEXT" | grep -qF "$phrase"; then
+    fail "skills/to-adr/SKILL.md lost \"$phrase\" (a proposed ADR sends the user to code a mitigation nobody decided)"
+  fi
+done
+if printf '%s\n' "$TO_ADR_TEXT" | grep -qF -- '- If the ADR answers a `high-risk` task, end with'; then
+  fail "skills/to-adr/SKILL.md sends the user to the code for any ADR that answers a high-risk task, proposed included"
+fi
+if [ -f "$TO_RISK" ]; then
+  for phrase in \
+      'A `high-risk` task that already links an `accepted` ADR' \
+      'A `high-risk` task that links only a `proposed` ADR is not answered, and its `Next:` line does not count either' \
+      'say in one line that its decision is still pending'; do
+    if ! printf '%s\n' "$TO_RISK_TEXT" | grep -qF "$phrase"; then
+      fail "skills/to-risk/SKILL.md lost \"$phrase\" (a proposed ADR counts as an answer, or the loop with to-adr comes back)"
+    fi
+  done
+  if printf '%s\n' "$TO_RISK_TEXT" | grep -qF 'A `high-risk` task that already links an ADR'; then
+    fail "skills/to-risk/SKILL.md counts a high-risk task with any ADR as answered, proposed included"
+  fi
+fi
+# A guardrail retry repeats the call, with or without the reason for the rejection (retry and
+# reprompt, the canonical pair of the guardrails module); it never "repeats a response to correct
+# it" (validation of 31/10, aula 4).
+if ! printf '%s\n' "$VOCABULARY_TEXT" | grep -qF 'A **guardrail retry** repeats the call after a response came and was rejected, with or without the reason for the rejection'; then
+  fail "reference/vocabulary.md lost \"a guardrail retry repeats the call ... with or without the reason for the rejection\""
+fi
+if printf '%s\n' "$VOCABULARY_TEXT" | grep -qF 'repeats a response that came and was rejected, to correct it'; then
+  fail "reference/vocabulary.md says a guardrail retry repeats a response to correct it (the guardrails module: a retry without the reason corrects nothing)"
+fi
 
 # Autonomy (to-autonomy). Each rule below is a sentence a reviewer asked for when the skill was
 # built; losing one changes what the skill decides or writes.
@@ -719,6 +776,68 @@ if [ -f "$CHECK_ARCH" ]; then
   fi
 fi
 
+# An output guardrail waits for the whole response by default; with an accumulator it runs on each
+# chunk, so "can only judge the whole response" is false (Quarkus LangChain4j, streamed responses).
+TO_CHARACTERISTICS="$PLUGIN_ROOT/skills/to-characteristics/SKILL.md"
+for file in "$VOCABULARY" "$TO_CHARACTERISTICS"; do
+  [ -f "$file" ] || continue
+  if ! folded "$file" | grep -qF 'an output guardrail waits for the whole response by default'; then
+    fail "${file#"$PLUGIN_ROOT"/} lost \"an output guardrail waits for the whole response by default\""
+  fi
+done
+for file in $RULE_FILES; do
+  if folded "$file" | grep -qiF 'can only judge the whole response'; then
+    fail "${file#"$PLUGIN_ROOT"/} says an output guardrail can only judge the whole response"
+  fi
+done
+# Without the setup, a project with more than one deployable got the question "one dossier or one
+# per quantum", and no rule said where to write one per quantum: the next skills went back to the
+# single-dossier defaults, and the index and the documents split (validation of 31/10, round 8).
+if [ -f "$TO_CHARACTERISTICS" ]; then
+  TO_CHARACTERISTICS_TEXT=$(folded "$TO_CHARACTERISTICS")
+  for phrase in \
+      'Without the setup, keep one dossier with one section per quantum, without asking: say so in one line, and suggest `/arch:setup-architecture` (Claude Code) or `$arch:setup-architecture` (Codex) for one dossier per quantum.'; do
+    if ! printf '%s\n' "$TO_CHARACTERISTICS_TEXT" | grep -qF "$phrase"; then
+      fail "skills/to-characteristics/SKILL.md lost \"$phrase\""
+    fi
+  done
+  if printf '%s\n' "$TO_CHARACTERISTICS_TEXT" | grep -qiF 'ask whether to keep one dossier'; then
+    fail "skills/to-characteristics/SKILL.md asks for the layout without the setup; it keeps one dossier with one section per quantum"
+  fi
+fi
+# The setup recommends GitHub Issues only when the user can write to the repository: in a clone of
+# someone else's public repository, labels and tasks would fail, or land there.
+SETUP_ARCH="$PLUGIN_ROOT/skills/setup-architecture/SKILL.md"
+if [ -f "$SETUP_ARCH" ]; then
+  SETUP_ARCH_TEXT=$(folded "$SETUP_ARCH")
+  for phrase in \
+      '`gh repo view --json viewerPermission` gives ADMIN, MAINTAIN or WRITE' \
+      'otherwise recommend local files, and say why' \
+      'If the user declines, say in one line that every architecture skill opens GitHub Issues with these labels and cannot do it without them, and recommend the local tracker instead; ask again question A with that recommendation' \
+      'With the GitHub tracker, the labels are always created' \
+      'When `.scratch/architecture/issues/` already holds tasks, say how many are open, and recommend keeping local files: the dossier links them and every skill reads only the chosen tracker' \
+      'If the user still picks GitHub Issues, offer once, with your recommendation (yes), to move each open task to a GitHub Issue with the same title, label and body, mark the local file `Status: closed` with a line linking the new issue, and update the links in the dossier documents; list the moves in the draft of step 4' \
+      'When the user accepted the move of the local tasks (question A), after the labels: for each open task, `gh issue create` with its title, label and body'; do
+    if ! printf '%s\n' "$SETUP_ARCH_TEXT" | grep -qF "$phrase"; then
+      fail "skills/setup-architecture/SKILL.md lost \"$phrase\""
+    fi
+  done
+  # Local tasks already open when the setup switches to GitHub Issues (a student who followed the
+  # lessons without the setup, then runs it as every skill suggests): every skill then reads only
+  # GitHub, the gap, decision and high-risk tasks drop out of the chain, check-architecture opens
+  # duplicates, and the dossier links point to files no skill reads (validation of 31/10, round 6).
+  # GitHub tracker without the labels: every task the skills open with --label fails in gh
+  # ("could not add label"), or the agent improvises (validation of 31/10, round 3).
+  if printf '%s\n' "$SETUP_ARCH_TEXT" | grep -qF 'With the GitHub tracker and labels confirmed'; then
+    fail "skills/setup-architecture/SKILL.md creates the labels only when the user confirms them; with the GitHub tracker they are always created"
+  fi
+fi
+# A command with no text of the user (alone, or with a path) leaves no language to follow but the
+# host setting: without the rule, a student with no language setting gets everything in the
+# language of the SKILL.md (validation of 31/10, round 3).
+if ! printf '%s\n' "$LANGUAGE_TEXT" | grep -qF 'When the user has written nothing yet but the command (alone, or with a path), use the language the host is set to answer in; with no such setting, ask once which language to use, with your recommendation (the language of the project'"'"'s README), before the first summary'; then
+  fail "reference/language.md lost the rule for a command with no text of the user (the host setting, otherwise one question with the README language as the recommendation)"
+fi
 # The Next: line of a task is translated with the fixed sentences (Próximo: in Portuguese), and the
 # skills that read it back looked for the literal "Next:": to-adr did not list the task as a
 # candidate, to-risk skipped the ADR of the mitigation (validation of 31/10, round 4).
@@ -756,9 +875,55 @@ for file in "$TO_ADR" "$TO_RISK" "$TO_AUTONOMY" "$TO_TRACES" "$CHECK_ARCH"; do
     fail "${file#"$PLUGIN_ROOT"/} still has \"Without it, the setup has not run\" (the antecedent of it is the per-quantum layout)"
   fi
 done
+GRILL_ARCH="$PLUGIN_ROOT/skills/grill-architecture/SKILL.md"
+if [ -f "$GRILL_ARCH" ] && ! folded "$GRILL_ARCH" | grep -qF 'in `docs/architecture/README.md` (the `README.md` of the quantum folder, with the per-quantum layout'; then
+  fail "skills/grill-architecture/SKILL.md updates the root index with the per-quantum layout (the index is the README.md of the quantum folder)"
+fi
+# The grill asked the quantum with no recommendation and outside a round, while the other skills of
+# the dossier ask it in the first round with a recommendation, and the grill itself promises a
+# recommendation for every question (validation of 31/10, round 10).
+GRILL_QUANTUM_ASK='With the per-quantum layout, ask which quantum this brief is for, in the first round, with your recommendation (the path given, or the deployable the input names), and write under its folder; ADRs stay in `docs/adr/` and tasks in the tracker.'
+if [ -f "$GRILL_ARCH" ] && ! folded "$GRILL_ARCH" | grep -qF "$GRILL_QUANTUM_ASK"; then
+  fail "skills/grill-architecture/SKILL.md asks the quantum without \"in the first round, with your recommendation\""
+fi
 AGENTS_ARCH="$PLUGIN_ROOT/reference/templates/agents-architecture.md"
 if [ -f "$AGENTS_ARCH" ] && ! folded "$AGENTS_ARCH" | grep -qF 'Each quantum folder holds the same documents: README.md, brief.md, characteristics.md, risk.md, autonomy.md, traces.md and check-report.md'; then
   fail "reference/templates/agents-architecture.md does not say what each quantum folder holds"
+fi
+# The Artifact locations table of the setup file kept the root paths with the per-quantum layout,
+# right below the line that puts every document in the quantum folder: the file contradicted
+# itself, and to-characteristics, which read the brief at docs/architecture/brief.md, missed the
+# brief of the quantum and asked again what it answered; on a second run it missed the
+# characteristics.md of the folder and proposed everything from scratch (order-hub, two
+# deployables; validation of 31/10, round 11).
+if [ -f "$AGENTS_ARCH" ] && ! folded "$AGENTS_ARCH" | grep -qF 'With the per-quantum layout, every `docs/architecture/` location above is under `docs/architecture/<quantum>/`; ADRs stay in `docs/adr/`.'; then
+  fail "reference/templates/agents-architecture.md keeps the root paths in Artifact locations with the per-quantum layout"
+fi
+if [ -f "$TO_CHARACTERISTICS" ]; then
+  if ! folded "$TO_CHARACTERISTICS" | grep -qF 'With the per-quantum layout, read and write each quantum folder: `docs/architecture/<quantum>/` holds that quantum'"'"'s brief, characteristics.md and README.md; ADRs stay in `docs/adr/` and tasks in the tracker. Every `docs/architecture/` path below then means the folder of the quantum at hand.'; then
+    fail "skills/to-characteristics/SKILL.md reads the brief and characteristics.md at the root with the per-quantum layout"
+  fi
+  if ! folded "$TO_CHARACTERISTICS" | grep -qF -- "$SETUP_MISSING"; then
+    fail "skills/to-characteristics/SKILL.md does not name docs/agents/architecture.md in \"Without ..., the setup has not run\" (after the per-quantum bullet, \"it\" means the layout)"
+  fi
+  if folded "$TO_CHARACTERISTICS" | grep -qF 'Without it, the setup has not run'; then
+    fail "skills/to-characteristics/SKILL.md still has \"Without it, the setup has not run\" (the antecedent of it is the per-quantum layout)"
+  fi
+fi
+# A student who ran the grill and to-characteristics without the setup, then followed the
+# suggestion of to-characteristics and picked one dossier per quantum: the setup created the quantum
+# folders with every row in pending and left the brief, characteristics.md and the index at the
+# root, which no skill reads with that layout. The work was lost in silence, and redoing it left two
+# characteristics.md and two indexes (order-hub; validation of 31/10, round 11).
+if [ -f "$SETUP_ARCH" ]; then
+  for phrase in \
+      'When the root of `docs/architecture/` already holds documents of the dossier (`brief.md`, `characteristics.md`, `risk.md`, `autonomy.md`, `traces.md`, `check-report.md`), say how many there are, and recommend keeping one dossier: every skill reads only the chosen layout, and the documents at the root would no longer be read' \
+      'If the user still picks one dossier per quantum, offer once, with your recommendation (yes), to move each document to its quantum: each quantum'"'"'s section of `characteristics.md` goes to `docs/architecture/<quantum>/characteristics.md`, the brief and the other documents go to the quantum the user names, and the rows of each quantum'"'"'s index get the status and date they had at the root, with the ADR row linking to `../../adr/`; list the moves in the draft of step 4' \
+      'When the user accepted the move of the root documents (question C), after the index of each quantum: move each document to its quantum folder as the draft lists, splitting `characteristics.md` by its quantum sections'; do
+    if ! folded "$SETUP_ARCH" | grep -qF "$phrase"; then
+      fail "skills/setup-architecture/SKILL.md lost \"$phrase\""
+    fi
+  done
 fi
 
 if ! "$PLUGIN_ROOT/scripts/sync-references.sh" --check > /dev/null; then
