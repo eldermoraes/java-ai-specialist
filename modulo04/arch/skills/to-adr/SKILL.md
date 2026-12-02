@@ -38,9 +38,10 @@ One decision per run. Another decision is another run of this skill.
   the artifact locations.
 - With the per-quantum layout, ask which quantum this run is for, in the first round, with your
   recommendation (the path given, or the deployable the input names), and read and write that
-  quantum's folder: `docs/architecture/<quantum>/` for brief, characteristics, risk and its
-  `README.md`; ADRs stay in `docs/adr/` and tasks in the tracker. Every `docs/architecture/` path
-  below then means that folder, and the index row of the ADRs links to `../../adr/`.
+  quantum's folder: `docs/architecture/<quantum>/` for brief, characteristics, risk, autonomy
+  and its `README.md`; ADRs stay in `docs/adr/` and tasks in the tracker. Every
+  `docs/architecture/` path below then means that folder, and the index row of the ADRs links to
+  `../../adr/`.
 - Without `docs/agents/architecture.md`, the setup has not run. Use the defaults:
   ADRs at `docs/adr/`, dossier index at
   `docs/architecture/README.md`, tasks as local files in `.scratch/architecture/issues/`. Do not
@@ -104,8 +105,9 @@ the completion of a `proposed` one, or a new ADR that supersedes an `accepted` o
   where you saw it. The vocabulary gives the condition of the known parts: the per-task ceiling,
   the loop circuit breaker, the router by cost and the model gateway, and the parts of resilience:
   timeout, retry, fallback, the circuit breaker of a dependency, the queue with persisted work, the
-  saga and the state scoped by user or tenant. For any other part, reason out its condition and
-  state it.
+  saga and the state scoped by user or tenant, and the parts of autonomy: the approval, the
+  idempotency, the hard limits and the kill switch. For any other part, reason out its condition
+  and state it.
 - A part whose condition the system does not meet: recommend `not now`, recorded with the
   condition that reopens it. Do not invent what the code does not show: no loop in the code means
   no loop for the loop circuit breaker to stop.
@@ -229,6 +231,8 @@ commands and file names as they are:
   No mitigation was decided yet, so never send the user to the code.
 - If the ADR is `accepted` and answers a `high-risk` task, end with
   `Next: put the mitigation in the code, then /arch:to-risk to close the high-risk task (Claude Code) · $arch:to-risk (Codex)`.
-- Otherwise, if the plugin you are running from has the `to-risk` skill, end with
+- Otherwise, take the first of `risk.md` and `autonomy.md`, in this order, that is `pending` or
+  missing in the dossier index. If the plugin you are running from has the skill that writes it
+  (`to-risk`, `to-autonomy`), end with that skill, in the form
   `Next: /arch:to-risk (Claude Code) · $arch:to-risk (Codex)`.
 - Otherwise end with: `Next: review ADR <number>, and mark it reviewed in docs/architecture/README.md.`
